@@ -1,0 +1,54 @@
+name: Build Desi Delivery Rush AAB & APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip Android Project
+        run: |
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          echo "Using zip: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d android_project
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Release Keystore
+        working-directory: android_project
+        run: |
+          keytool -genkey -v -keystore app/release.jks \
+            -alias desirush -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass desirush123 -keypass desirush123 \
+            -dname "CN=Preet Games, OU=Mobile, O=Preet Games, L=Mumbai, S=MH, C=IN"
+
+      - name: Build Signed Release AAB & APK
+        working-directory: android_project
+        run: gradle assembleRelease bundleRelease --no-daemon
+
+      - name: Upload Signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: desi-delivery-rush-signed-aab
+          path: android_project/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: desi-delivery-rush-signed-apk
+          path: android_project/app/build/outputs/apk/release/app-release.apk
